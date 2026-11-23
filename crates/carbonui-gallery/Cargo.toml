@@ -1,0 +1,21 @@
+[package]
+name = "carbonui-gallery"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+description = "Catalog of CarbonUI components, native and on the web"
+publish = false
+
+[dependencies]
+eframe.workspace = true
+egui.workspace = true
+egui_graph.workspace = true
+carbonui = { path = "../carbonui" }
+log = "0.4"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+env_logger = "0.11"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.3", features = ["wasm_js"] }
+wasm-bindgen-futures = "0.4"

@@ -1,0 +1,10 @@
+[package]
+name = "carbonui"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+description = "egui components for graph tools and general interfaces"
+publish = false
+
+[dependencies]
+egui.workspace = true
