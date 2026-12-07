@@ -1,6 +1,6 @@
 # CarbonUI
 
-CarbonUI is an egui component library and a sister project to [Carbonide](../carbonide). It is a standalone crate: Carbonide is not a dependency. The first widgets are the ones a graph IDE needs (node cards, breadcrumbs, an inspector, a console, a shell). The rest are ordinary controls those screens are made of.
+CarbonUI is an egui component library and a sister project to [Carbonide](https://github.com/lejio/carbonide). It is a standalone crate: Carbonide is not a dependency. The first widgets are the ones a graph IDE needs (node cards, breadcrumbs, an inspector, a console, a shell). The rest are ordinary controls those screens are made of.
 
 The gallery is an eframe app. The same binary runs natively and in the browser.
 
