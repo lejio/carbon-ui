@@ -94,10 +94,12 @@ impl Theme {
         }
     }
 
-    /// Store this theme and push its colors into egui's visuals.
+    /// Store this theme, install Package B fonts, and push colors into egui visuals.
     ///
-    /// Safe to call on every frame.
+    /// Safe to call on every frame. Fonts register once per context; see
+    /// [`crate::install_fonts`].
     pub fn install(self, ctx: &egui::Context) {
+        crate::fonts::install_fonts(ctx);
         ctx.data_mut(|data| data.insert_temp(egui::Id::new(THEME_ID), self));
         let visuals = self.visuals();
         ctx.all_styles_mut(|style| {

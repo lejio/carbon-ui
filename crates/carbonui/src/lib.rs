@@ -4,8 +4,8 @@
 //! (node cards, breadcrumbs, an inspector, a console, an application shell) sit
 //! next to general controls (buttons, fields, tabs, lists).
 //!
-//! Call [`Theme::install`] once when the app starts. Widgets read that theme
-//! back from egui memory.
+//! Call [`Theme::install`] once when the app starts. That also installs Package B
+//! fonts (Geist + JetBrains Mono). Widgets read the theme back from egui memory.
 //!
 //! ```
 //! # fn demo(ui: &mut carbonui::egui::Ui) {
@@ -16,6 +16,7 @@
 mod button;
 mod chrome;
 mod feedback;
+mod fonts;
 mod graph;
 mod input;
 mod layout;
@@ -25,6 +26,7 @@ mod theme;
 pub use button::{Button, ButtonKind, IconButton};
 pub use chrome::{status, Console, Inspector, Shell, ShellUi, Toolbar};
 pub use feedback::{Badge, Callout, EmptyState, Kbd, Progress, Spinner};
+pub use fonts::{code, install_fonts, terminal, title, ui as font_ui, FAMILY_TERMINAL, FAMILY_TITLE};
 pub use graph::{crumbs, node_frame, FlowRole, NodeCard, Port};
 pub use input::{Checkbox, Field, SearchField, Select, Toggle};
 pub use layout::{Card, ListItem, Property, Section, Tabs};

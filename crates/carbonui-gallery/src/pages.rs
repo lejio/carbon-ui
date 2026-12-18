@@ -52,6 +52,39 @@ pub(crate) fn overview(ui: &mut egui::Ui) {
                 });
         },
     );
+    specimen(
+        ui,
+        "Type",
+        "Package B — title Geist SemiBold · UI Geist · terminal/code JetBrains Mono (11 / 13 / 16).",
+        |ui| {
+            let theme = Theme::of(ui);
+            ui.label(
+                RichText::new("Display / title")
+                    .font(carbonui::title(16.0))
+                    .color(theme.text),
+            );
+            ui.label(
+                RichText::new("UI body — buttons, labels, inspector")
+                    .font(carbonui::font_ui(13.0))
+                    .color(theme.text),
+            );
+            ui.label(
+                RichText::new("Small UI — 11pt chrome")
+                    .font(carbonui::font_ui(11.0))
+                    .color(theme.text_weak),
+            );
+            ui.label(
+                RichText::new("fn main() { /* code */ }")
+                    .font(carbonui::code(13.0))
+                    .color(theme.text),
+            );
+            ui.label(
+                RichText::new("$ cargo run -p carbonui-gallery")
+                    .font(carbonui::terminal(13.0))
+                    .color(theme.text_weak),
+            );
+        },
+    );
 }
 
 fn token_swatches(ui: &mut egui::Ui, theme: Theme) {
