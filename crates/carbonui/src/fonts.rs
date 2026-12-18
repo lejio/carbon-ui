@@ -170,8 +170,19 @@ fn title_family_registered(ctx: &egui::Context) -> bool {
 /// If the atlas still lacks `carbonui_title` (host replaced the queue), pending
 /// clears and Heading stays on Proportional — no infinite `request_repaint` loop.
 /// Also demotes Heading if a later host replace drops the title family after
-/// a successful activation.
-pub fn settle_named_styles(ctx: &egui::Context) {
+/// a successful activation, and syncs the **current** [`egui::Ui`] style (egui
+/// keeps a copy-on-write `Arc<Style>` per Ui).
+pub fn settle_named_styles(ui: &mut egui::Ui) {
+    let ctx = ui.ctx().clone();
+    if settle_named_styles_on_ctx(&ctx) {
+        // `all_styles_mut` does not rewrite Uis that already hold a Style Arc.
+        let text_styles = ctx.global_style().text_styles.clone();
+        ui.style_mut().text_styles = text_styles;
+    }
+}
+
+/// Returns `true` when context text styles changed and open Uis must sync.
+fn settle_named_styles_on_ctx(ctx: &egui::Context) -> bool {
     let has_title = title_family_registered(ctx);
 
     if !named_styles_pending(ctx) {
@@ -180,14 +191,15 @@ pub fn settle_named_styles(ctx: &egui::Context) {
         if named_styles_active(ctx) && !has_title {
             apply_text_styles(ctx, false);
             ctx.data_mut(|data| data.insert_temp(Id::new(NAMED_STYLES_ACTIVE_ID), false));
+            return true;
         }
-        return;
+        return false;
     }
 
     if has_title {
         apply_text_styles(ctx, true);
         finish_settle(ctx, true);
-        return;
+        return true;
     }
 
     let attempts_id = Id::new(SETTLE_ATTEMPTS_ID);
@@ -197,7 +209,7 @@ pub fn settle_named_styles(ctx: &egui::Context) {
     if last_pass == Some(pass) {
         // Already counted this pass; other Theme::of calls must not burn retries.
         ctx.request_repaint();
-        return;
+        return false;
     }
 
     let attempts = ctx
@@ -207,13 +219,14 @@ pub fn settle_named_styles(ctx: &egui::Context) {
         // Host replaced the queued registry before activation.
         apply_text_styles(ctx, false);
         finish_settle(ctx, false);
-        return;
+        return true;
     }
     ctx.data_mut(|data| {
         data.insert_temp(attempts_id, attempts);
         data.insert_temp(pass_id, pass);
     });
     ctx.request_repaint();
+    false
 }
 
 fn finish_settle(ctx: &egui::Context, activated: bool) {

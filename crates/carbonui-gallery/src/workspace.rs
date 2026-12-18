@@ -201,11 +201,12 @@ pub(crate) fn show(app: &mut GalleryApp, ui: &mut egui::Ui) {
                         ui.add(Toggle::new("included", &mut app.exports[index]));
                     });
                     ui.add_space(10.0);
+                    let weak = carbonui::Theme::of(ui).text_weak;
                     ui.label(
                         RichText::new(snippet)
                             .monospace()
                             .small()
-                            .color(carbonui::Theme::of(ui).text_weak),
+                            .color(weak),
                     );
                 });
         });

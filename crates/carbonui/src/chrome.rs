@@ -262,7 +262,7 @@ impl ShellUi<'_> {
     }
 }
 
-fn chrome_frame(ui: &Ui) -> Frame {
+fn chrome_frame(ui: &mut Ui) -> Frame {
     let theme = Theme::of(ui);
     Frame::new()
         .fill(theme.panel)

@@ -123,9 +123,10 @@ impl Theme {
     ///
     /// Settles pending Package B Heading styles once egui fonts are live, so a
     /// single startup [`Self::install`] still upgrades to Geist SemiBold on
-    /// first paint (safe: only called with a live `Ui`).
-    pub fn of(ui: &egui::Ui) -> Self {
-        crate::fonts::settle_named_styles(ui.ctx());
+    /// first paint (safe: only called with a live `Ui`). Syncs this `Ui`'s
+    /// style when settlement demotes or activates Heading.
+    pub fn of(ui: &mut egui::Ui) -> Self {
+        crate::fonts::settle_named_styles(ui);
         Self::from_ctx(ui.ctx())
     }
 

@@ -139,10 +139,11 @@ pub(crate) fn buttons(app: &mut GalleryApp, ui: &mut egui::Ui) {
             let _ = ui.add(Button::danger("Stop"));
         });
         ui.add_space(8.0);
+        let weak = Theme::of(ui).text_weak;
         ui.label(
             RichText::new(format!("Run clicked {} times", app.clicks))
                 .small()
-                .color(Theme::of(ui).text_weak),
+                .color(weak),
         );
     });
     specimen(ui, "Small and disabled", "", |ui| {
@@ -328,10 +329,11 @@ pub(crate) fn structure(app: &mut GalleryApp, ui: &mut egui::Ui) {
                 app.crumb = ["app", "pages", "about"][index].to_string();
             }
             ui.add_space(6.0);
+            let weak = Theme::of(ui).text_weak;
             ui.label(
                 RichText::new(format!("Last jump: {}", app.crumb))
                     .small()
-                    .color(Theme::of(ui).text_weak),
+                    .color(weak),
             );
         },
     );
@@ -346,6 +348,7 @@ pub(crate) fn nodes(app: &mut GalleryApp, ui: &mut egui::Ui) {
     specimen(ui, "Files", "Click a card to select it.", |ui| {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(12.0, 12.0);
+            let accent = Theme::of(ui).accent;
             let cards: [(&str, &str, &[&str], &str, Option<egui::Color32>); 3] = [
                 ("page", "about", &["route"], "app/about/page.tsx", None),
                 (
@@ -353,7 +356,7 @@ pub(crate) fn nodes(app: &mut GalleryApp, ui: &mut egui::Ui) {
                     "Button",
                     &["client"],
                     "components/Button.tsx",
-                    Some(Theme::of(ui).accent),
+                    Some(accent),
                 ),
                 ("route", "hello", &["GET"], "app/api/hello/route.ts", None),
             ];
@@ -403,9 +406,10 @@ pub(crate) fn nodes(app: &mut GalleryApp, ui: &mut egui::Ui) {
         "Drawn on their own when you are not inside a graph widget.",
         |ui| {
             ui.horizontal(|ui| {
+                let warning = Theme::of(ui).warning;
                 ui.add(Port::new());
                 ui.add(Port::new().connected(true));
-                ui.add(Port::new().connected(true).color(Theme::of(ui).warning));
+                ui.add(Port::new().connected(true).color(warning));
             });
         },
     );
