@@ -33,7 +33,7 @@ if ui.add(carbonui::Button::primary("Run")).clicked() {
 }
 ```
 
-`Theme::docs` is the light catalog theme. `Theme::graphite` is the dark theme aimed at Carbonide. Primary actions use purple. Secondary buttons use a lighter shade of that purple.
+`Theme::docs` is the light catalog theme. `Theme::graphite` is the dark theme aimed at Carbonide. Both use **black / white / graphite neutrals only** — no purple or teal brand accent. Primary actions are high-contrast neutrals (off-white on dark, near-black on light). Secondary buttons use quieter mid neutrals. Red / amber / green are status-only.
 
 Graph cards do not include a camera or edge router. Put `NodeCard` inside whatever node widget you already use. With `egui_graph`, pass `card.frame()` to `framed_with` and draw `card.show_contents(ui)` inside it so sockets land on the border. `FlowRole::from_name` maps the role strings Carbonide already stores (`"if"`, `"loop"`, `"return"`, …).
 
