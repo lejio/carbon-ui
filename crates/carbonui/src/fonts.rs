@@ -5,6 +5,25 @@
 //! - **Terminal / code:** JetBrains Mono
 //!
 //! Font files and OFL notices live under `crates/carbonui/fonts/`.
+//!
+//! # Lifecycle
+//!
+//! [`install_fonts`] (also called from [`crate::Theme::install`]) is safe every
+//! frame. Font definitions are queued with egui and become active on the next
+//! pass, so the named title/terminal families are only wired into
+//! [`TextStyle::Heading`] on a later call — typically the next frame when the
+//! host installs every frame (as the gallery does).
+//!
+//! Call install **before** the first pass that draws CarbonUI named roles, or
+//! install every frame. Prefer `Theme::install` during app creation, then again
+//! each frame.
+//!
+//! This installer starts from [`FontDefinitions::default`] and **prepends**
+//! Package B faces so egui emoji / symbol fallbacks remain. Hosts that already
+//! replaced the registry should merge their custom faces into a complete
+//! [`FontDefinitions`] themselves; repeating `install_fonts` after a full
+//! host replace will not restore Package B definitions (the install marker
+//! stays set).
 
 use std::sync::Arc;
 
@@ -16,6 +35,8 @@ pub const FAMILY_TITLE: &str = "carbonui_title";
 pub const FAMILY_TERMINAL: &str = "carbonui_terminal";
 
 const INSTALLED_ID: &str = "carbonui.fonts";
+/// Set after definitions are queued; cleared once named text styles are applied.
+const NAMED_STYLES_PENDING_ID: &str = "carbonui.fonts.named_pending";
 
 const GEIST_REGULAR: &[u8] = include_bytes!("../fonts/geist/Geist-Regular.ttf");
 const GEIST_MEDIUM: &[u8] = include_bytes!("../fonts/geist/Geist-Medium.ttf");
@@ -33,7 +54,17 @@ pub fn install_fonts(ctx: &egui::Context) {
     let id = Id::new(INSTALLED_ID);
     let already = ctx.data(|data| data.get_temp::<bool>(id).unwrap_or(false));
     if already {
-        apply_text_styles(ctx);
+        let pending = ctx.data(|data| {
+            data.get_temp::<bool>(Id::new(NAMED_STYLES_PENDING_ID))
+                .unwrap_or(false)
+        });
+        if pending {
+            // Definitions from the previous call should be active now.
+            apply_text_styles(ctx, true);
+            ctx.data_mut(|data| data.insert_temp(Id::new(NAMED_STYLES_PENDING_ID), false));
+        } else {
+            apply_text_styles(ctx, true);
+        }
         return;
     }
 
@@ -46,46 +77,64 @@ pub fn install_fonts(ctx: &egui::Context) {
     insert(&mut fonts, "JetBrainsMonoMedium", JB_MEDIUM);
     insert(&mut fonts, "JetBrainsMonoBold", JB_BOLD);
 
-    // UI / body — Proportional
-    fonts.families.insert(
+    // Prepend Package B faces; keep egui emoji / symbol fallbacks.
+    prepend(
+        &mut fonts,
         FontFamily::Proportional,
-        vec![
-            "GeistRegular".into(),
-            "GeistMedium".into(),
-            "GeistSemiBold".into(),
-            "GeistBold".into(),
+        &[
+            "GeistRegular",
+            "GeistMedium",
+            "GeistSemiBold",
+            "GeistBold",
         ],
     );
-
-    // Code — Monospace
-    fonts.families.insert(
+    prepend(
+        &mut fonts,
         FontFamily::Monospace,
-        vec![
-            "JetBrainsMonoRegular".into(),
-            "JetBrainsMonoMedium".into(),
-            "JetBrainsMonoBold".into(),
+        &[
+            "JetBrainsMonoRegular",
+            "JetBrainsMonoMedium",
+            "JetBrainsMonoBold",
         ],
     );
 
-    // Title / display
+    let prop_tail = fonts
+        .families
+        .get(&FontFamily::Proportional)
+        .cloned()
+        .unwrap_or_default();
+    let mono_tail = fonts
+        .families
+        .get(&FontFamily::Monospace)
+        .cloned()
+        .unwrap_or_default();
+
     fonts.families.insert(
         FontFamily::Name(FAMILY_TITLE.into()),
-        vec!["GeistSemiBold".into(), "GeistBold".into(), "GeistRegular".into()],
+        with_fallbacks(
+            &["GeistSemiBold", "GeistBold", "GeistRegular"],
+            &prop_tail,
+        ),
     );
-
-    // Terminal chrome (same mono stack; separate name for role clarity)
     fonts.families.insert(
         FontFamily::Name(FAMILY_TERMINAL.into()),
-        vec![
-            "JetBrainsMonoRegular".into(),
-            "JetBrainsMonoMedium".into(),
-            "JetBrainsMonoBold".into(),
-        ],
+        with_fallbacks(
+            &[
+                "JetBrainsMonoRegular",
+                "JetBrainsMonoMedium",
+                "JetBrainsMonoBold",
+            ],
+            &mono_tail,
+        ),
     );
 
     ctx.set_fonts(fonts);
-    ctx.data_mut(|data| data.insert_temp(id, true));
-    apply_text_styles(ctx);
+    ctx.data_mut(|data| {
+        data.insert_temp(id, true);
+        data.insert_temp(Id::new(NAMED_STYLES_PENDING_ID), true);
+    });
+    // Named families are not active until the next pass — keep Heading on Proportional for now.
+    apply_text_styles(ctx, false);
 }
 
 fn insert(fonts: &mut FontDefinitions, key: &str, bytes: &'static [u8]) {
@@ -94,8 +143,30 @@ fn insert(fonts: &mut FontDefinitions, key: &str, bytes: &'static [u8]) {
         .insert(key.to_owned(), Arc::new(FontData::from_static(bytes)));
 }
 
-fn apply_text_styles(ctx: &egui::Context) {
-    let title = FontFamily::Name(FAMILY_TITLE.into());
+fn prepend(fonts: &mut FontDefinitions, family: FontFamily, keys: &[&str]) {
+    let list = fonts.families.entry(family).or_default();
+    for key in keys.iter().rev() {
+        list.retain(|k| k != key);
+        list.insert(0, (*key).to_owned());
+    }
+}
+
+fn with_fallbacks(primary: &[&str], tail: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = primary.iter().map(|s| (*s).to_owned()).collect();
+    for name in tail {
+        if !out.iter().any(|k| k == name) {
+            out.push(name.clone());
+        }
+    }
+    out
+}
+
+fn apply_text_styles(ctx: &egui::Context, named_roles: bool) {
+    let heading_family = if named_roles {
+        FontFamily::Name(FAMILY_TITLE.into())
+    } else {
+        FontFamily::Proportional
+    };
     ctx.all_styles_mut(|style| {
         style
             .text_styles
@@ -108,7 +179,7 @@ fn apply_text_styles(ctx: &egui::Context) {
             .insert(TextStyle::Button, FontId::new(13.0, FontFamily::Proportional));
         style
             .text_styles
-            .insert(TextStyle::Heading, FontId::new(16.0, title.clone()));
+            .insert(TextStyle::Heading, FontId::new(16.0, heading_family.clone()));
         style
             .text_styles
             .insert(TextStyle::Monospace, FontId::new(13.0, FontFamily::Monospace));
@@ -116,6 +187,9 @@ fn apply_text_styles(ctx: &egui::Context) {
 }
 
 /// Title / display [`FontId`] (Geist SemiBold family).
+///
+/// Requires [`install_fonts`] to have run on a prior pass (or every frame) so
+/// the named family is registered and active.
 pub fn title(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name(FAMILY_TITLE.into()))
 }
@@ -153,5 +227,28 @@ mod tests {
         install_fonts(&ctx);
         install_fonts(&ctx);
         assert!(ctx.data(|d| d.get_temp::<bool>(Id::new(INSTALLED_ID)).unwrap_or(false)));
+        assert!(!ctx.data(|d| {
+            d.get_temp::<bool>(Id::new(NAMED_STYLES_PENDING_ID))
+                .unwrap_or(true)
+        }));
+    }
+
+    #[test]
+    fn proportional_keeps_emoji_fallback() {
+        let mut fonts = FontDefinitions::default();
+        let before = fonts
+            .families
+            .get(&FontFamily::Proportional)
+            .cloned()
+            .unwrap_or_default();
+        assert!(
+            before.iter().any(|n| n.to_ascii_lowercase().contains("emoji")),
+            "egui default proportional should include an emoji face"
+        );
+        insert(&mut fonts, "GeistRegular", GEIST_REGULAR);
+        prepend(&mut fonts, FontFamily::Proportional, &["GeistRegular"]);
+        let after = fonts.families.get(&FontFamily::Proportional).unwrap();
+        assert_eq!(after.first().map(String::as_str), Some("GeistRegular"));
+        assert!(after.iter().any(|n| n.to_ascii_lowercase().contains("emoji")));
     }
 }
