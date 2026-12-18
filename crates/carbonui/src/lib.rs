@@ -5,7 +5,8 @@
 //! next to general controls (buttons, fields, tabs, lists).
 //!
 //! Call [`Theme::install`] once when the app starts. That also installs Package B
-//! fonts (Geist + JetBrains Mono). Widgets read the theme back from egui memory.
+//! fonts (Geist + JetBrains Mono). Widgets read the theme via [`Theme::of`], which
+//! also settles named Heading styles once those fonts are live.
 //!
 //! ```
 //! # fn demo(ui: &mut carbonui::egui::Ui) {

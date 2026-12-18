@@ -11,10 +11,8 @@
 //! [`install_fonts`] (also called from [`crate::Theme::install`]) is safe every
 //! frame. Font definitions are queued with egui and become active on the next
 //! pass. Named title Heading styles stay on Proportional until those fonts are
-//! live, then [`settle_named_styles`] upgrades them — from a later
-//! `install_fonts` / `Theme::install`, or automatically via
-//! [`crate::Theme::from_ctx`] once the UI is painting (so a single startup
-//! install still ends on Geist SemiBold).
+//! live; [`crate::Theme::of`] then runs [`settle_named_styles`] so a single
+//! startup `Theme::install` still ends on Geist SemiBold once widgets paint.
 //!
 //! This installer starts from [`FontDefinitions::default`] and **prepends**
 //! Package B faces so egui emoji / symbol fallbacks remain. Hosts that already
@@ -35,6 +33,9 @@ pub const FAMILY_TERMINAL: &str = "carbonui_terminal";
 const INSTALLED_ID: &str = "carbonui.fonts";
 /// Set after definitions are queued; cleared once named text styles are applied.
 const NAMED_STYLES_PENDING_ID: &str = "carbonui.fonts.named_pending";
+/// Settle probes while pending (bounded so a host replace cannot loop forever).
+const SETTLE_ATTEMPTS_ID: &str = "carbonui.fonts.settle_attempts";
+const MAX_SETTLE_ATTEMPTS: u8 = 3;
 
 const GEIST_REGULAR: &[u8] = include_bytes!("../fonts/geist/Geist-Regular.ttf");
 const GEIST_MEDIUM: &[u8] = include_bytes!("../fonts/geist/Geist-Medium.ttf");
@@ -49,17 +50,15 @@ const JB_BOLD: &[u8] = include_bytes!("../fonts/jetbrains-mono/JetBrainsMono-Bol
 /// Safe to call every frame. Registration runs once per context.
 /// Prefer [`crate::Theme::install`], which calls this automatically.
 ///
-/// Named title Heading styles activate on a later pass (when the queued
-/// fonts are live). [`settle_named_styles`] also runs from
-/// [`crate::Theme::from_ctx`] so a single startup `Theme::install` still
-/// upgrades Heading once the UI is painting.
+/// Named title Heading styles activate once fonts are live and
+/// [`settle_named_styles`] runs (from [`crate::Theme::of`] during paint).
 pub fn install_fonts(ctx: &egui::Context) {
     let id = Id::new(INSTALLED_ID);
     let already = ctx.data(|data| data.get_temp::<bool>(id).unwrap_or(false));
     if already {
-        settle_named_styles(ctx);
-        let named = !named_styles_pending(ctx);
-        apply_text_styles(ctx, named);
+        // Do not probe `Context::fonts` here — that panics before the first
+        // `run` (and aborts on wasm). Settlement happens in `Theme::of`.
+        apply_text_styles(ctx, !named_styles_pending(ctx));
         return;
     }
 
@@ -127,6 +126,7 @@ pub fn install_fonts(ctx: &egui::Context) {
     ctx.data_mut(|data| {
         data.insert_temp(id, true);
         data.insert_temp(Id::new(NAMED_STYLES_PENDING_ID), true);
+        data.insert_temp(Id::new(SETTLE_ATTEMPTS_ID), 0_u8);
     });
     // Named families are not active until the next pass — keep Heading on Proportional for now.
     apply_text_styles(ctx, false);
@@ -143,30 +143,44 @@ fn named_styles_pending(ctx: &egui::Context) -> bool {
 
 /// If Package B fonts are live and named Heading is still pending, activate it.
 ///
-/// Safe during a UI pass. No-ops when fonts are not loaded yet (e.g. unit tests
-/// on a bare [`egui::Context`]) or when named styles are already active.
-/// Called from [`install_fonts`] and [`crate::Theme::from_ctx`].
+/// Call only from a UI pass where egui fonts are initialized (e.g.
+/// [`crate::Theme::of`]) — never from [`install_fonts`] / [`crate::Theme::from_ctx`],
+/// which may run before the first `Context::run` (panics / aborts on wasm).
+///
+/// Retries a few passes while `set_fonts` catches up. If the atlas still lacks
+/// `carbonui_title` (host replaced the queue), pending clears and Heading stays
+/// on Proportional — no infinite `request_repaint` loop.
 pub fn settle_named_styles(ctx: &egui::Context) {
     if !named_styles_pending(ctx) {
         return;
     }
     let title = FontFamily::Name(FAMILY_TITLE.into());
-    let ready = fonts_definitions_contain(ctx, &title);
-    if !ready {
-        ctx.request_repaint();
+    let ready = ctx.fonts(|f| f.definitions().families.contains_key(&title));
+    if ready {
+        apply_text_styles(ctx, true);
+        clear_named_pending(ctx);
         return;
     }
-    apply_text_styles(ctx, true);
-    ctx.data_mut(|data| data.insert_temp(Id::new(NAMED_STYLES_PENDING_ID), false));
+
+    let attempts_id = Id::new(SETTLE_ATTEMPTS_ID);
+    let attempts = ctx
+        .data(|data| data.get_temp::<u8>(attempts_id).unwrap_or(0))
+        .saturating_add(1);
+    if attempts >= MAX_SETTLE_ATTEMPTS {
+        // Host replaced the queued registry before activation.
+        apply_text_styles(ctx, false);
+        clear_named_pending(ctx);
+        return;
+    }
+    ctx.data_mut(|data| data.insert_temp(attempts_id, attempts));
+    ctx.request_repaint();
 }
 
-fn fonts_definitions_contain(ctx: &egui::Context, family: &FontFamily) -> bool {
-    // `Context::fonts` panics before the first `Context::run`. Treat that as
-    // "not ready" so unit tests and App::new-only installs stay safe.
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        ctx.fonts(|f| f.definitions().families.contains_key(family))
-    }))
-    .unwrap_or(false)
+fn clear_named_pending(ctx: &egui::Context) {
+    ctx.data_mut(|data| {
+        data.insert_temp(Id::new(NAMED_STYLES_PENDING_ID), false);
+        data.insert_temp(Id::new(SETTLE_ATTEMPTS_ID), 0_u8);
+    });
 }
 
 fn insert(fonts: &mut FontDefinitions, key: &str, bytes: &'static [u8]) {
