@@ -26,15 +26,17 @@ pub struct Theme {
     pub text: Color32,
     /// Secondary text.
     pub text_weak: Color32,
-    /// Accent used for primary actions, selection, and links.
+    /// Primary actions, selection, and links (B/W neutrals only — not a tinted brand accent).
     pub accent: Color32,
     /// Text drawn on top of [`Self::accent`].
     pub on_accent: Color32,
-    /// Second brand color. Secondary buttons fill with this.
+    /// Quiet secondary fills (mid neutrals, not tinted).
     pub secondary: Color32,
     /// Text drawn on top of [`Self::secondary`].
     pub on_secondary: Color32,
     pub danger: Color32,
+    /// Text drawn on top of [`Self::danger`] fills (danger buttons).
+    pub on_danger: Color32,
     pub warning: Color32,
     pub success: Color32,
     /// Corner radius for fields and cards. Buttons use a 2px radius.
@@ -42,7 +44,7 @@ pub struct Theme {
 }
 
 impl Theme {
-    /// Dark graphite theme aimed at Carbonide.
+    /// Dark graphite theme aimed at Carbonide (B/W neutrals only).
     pub fn graphite() -> Self {
         Self {
             bg: Color32::from_rgb(16, 17, 20),
@@ -53,18 +55,21 @@ impl Theme {
             stroke_strong: Color32::from_rgb(110, 118, 134),
             text: Color32::from_rgb(226, 228, 234),
             text_weak: Color32::from_rgb(148, 154, 168),
-            accent: Color32::from_rgb(139, 107, 224),
-            on_accent: Color32::from_rgb(246, 249, 252),
-            secondary: Color32::from_rgb(186, 166, 236),
-            on_secondary: Color32::from_rgb(36, 24, 64),
+            // Primary: off-white fill on dark chrome
+            accent: Color32::from_rgb(244, 245, 247),
+            on_accent: Color32::from_rgb(18, 19, 22),
+            // Secondary: mid graphite fill
+            secondary: Color32::from_rgb(58, 62, 72),
+            on_secondary: Color32::from_rgb(226, 228, 234),
             danger: Color32::from_rgb(196, 84, 84),
+            on_danger: Color32::from_rgb(255, 255, 255),
             warning: Color32::from_rgb(214, 164, 72),
             success: Color32::from_rgb(110, 176, 130),
             radius: 6,
         }
     }
 
-    /// Light theme for the catalog.
+    /// Light theme for the catalog (B/W neutrals only).
     pub fn docs() -> Self {
         Self {
             bg: Color32::from_rgb(246, 247, 250),
@@ -75,11 +80,14 @@ impl Theme {
             stroke_strong: Color32::from_rgb(148, 154, 170),
             text: Color32::from_rgb(28, 30, 38),
             text_weak: Color32::from_rgb(96, 102, 118),
-            accent: Color32::from_rgb(109, 74, 214),
+            // Primary: near-black fill on light chrome
+            accent: Color32::from_rgb(18, 19, 22),
             on_accent: Color32::from_rgb(255, 255, 255),
-            secondary: Color32::from_rgb(228, 220, 250),
-            on_secondary: Color32::from_rgb(109, 74, 214),
+            // Secondary: light gray fill
+            secondary: Color32::from_rgb(232, 233, 238),
+            on_secondary: Color32::from_rgb(28, 30, 38),
             danger: Color32::from_rgb(190, 58, 68),
+            on_danger: Color32::from_rgb(255, 255, 255),
             warning: Color32::from_rgb(168, 112, 20),
             success: Color32::from_rgb(36, 132, 82),
             radius: 6,
@@ -224,11 +232,22 @@ mod tests {
     }
 
     #[test]
-    fn docs_is_light_with_purple_secondary() {
+    fn docs_is_light_bw_neutrals() {
         let docs = Theme::docs();
+        let graphite = Theme::graphite();
         assert!(!docs.dark());
-        assert!(Theme::graphite().dark());
+        assert!(graphite.dark());
         assert_ne!(docs.secondary, docs.accent);
-        assert!(docs.secondary.b() > docs.secondary.g());
+        // No purple brand accent: channels stay near-neutral (max channel delta small).
+        for theme in [docs, graphite] {
+            let spread = |c: Color32| {
+                let r = i16::from(c.r());
+                let g = i16::from(c.g());
+                let b = i16::from(c.b());
+                (r - g).abs().max((g - b).abs()).max((r - b).abs())
+            };
+            assert!(spread(theme.accent) <= 8, "accent must stay neutral");
+            assert!(spread(theme.secondary) <= 16, "secondary must stay neutral");
+        }
     }
 }
