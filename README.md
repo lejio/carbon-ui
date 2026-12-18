@@ -35,6 +35,8 @@ if ui.add(carbonui::Button::primary("Run")).clicked() {
 
 `Theme::docs` is the light catalog theme. `Theme::graphite` is the dark theme aimed at Carbonide. Both use **black / white / graphite neutrals only** — no purple or teal brand accent. Primary actions are high-contrast neutrals (off-white on dark, near-black on light). Secondary buttons use quieter mid neutrals. Red / amber / green are status-only.
 
+`Theme::install` also loads **Package B** fonts: Geist (title/UI) and JetBrains Mono (terminal/code). Sisters can call `carbonui::install_fonts` alone if they manage theme separately.
+
 Graph cards do not include a camera or edge router. Put `NodeCard` inside whatever node widget you already use. With `egui_graph`, pass `card.frame()` to `framed_with` and draw `card.show_contents(ui)` inside it so sockets land on the border. `FlowRole::from_name` maps the role strings Carbonide already stores (`"if"`, `"loop"`, `"return"`, …).
 
 ## Layout

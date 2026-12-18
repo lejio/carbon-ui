@@ -9,4 +9,5 @@ Locked Package B — see project store `docs/carbon-ui-fonts.md`.
 
 Licenses: SIL OFL 1.1 — `geist/OFL.txt`, `jetbrains-mono/OFL.txt`.
 
-Install into egui is **B0.5** (`install_fonts` / Theme hooks). Do not strip OFL notices.
+Installed via `carbonui::install_fonts` (also called from `Theme::install`).
+Helpers: `title`, `font_ui`, `code`, `terminal`. Do not strip OFL notices.
