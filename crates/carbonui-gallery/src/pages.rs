@@ -1,6 +1,6 @@
 //! Catalog pages for the general widgets and node chrome.
 
-use egui::RichText;
+use egui::{Frame, Margin, RichText};
 use carbonui::{
     crumbs, Badge, Button, Callout, Card, Checkbox, EmptyState, Field, FlowRole, IconButton, Kbd,
     ListItem, NodeCard, Port, Progress, Property, SearchField, Section, Select, Spinner, Tabs,
@@ -34,22 +34,27 @@ pub(crate) fn overview(ui: &mut egui::Ui) {
     ui.add_space(18.0);
 
     specimen(ui, "Docs", "Light catalog theme (Theme::docs).", |ui| {
-        token_swatches(ui);
+        token_swatches(ui, Theme::docs());
     });
     specimen(
         ui,
         "Graphite",
-        "Dark Carbonide theme (Theme::graphite). Swatches install graphite briefly, then restore docs.",
+        "Dark Carbonide theme (Theme::graphite). Drawn on a graphite panel so labels stay readable.",
         |ui| {
-            Theme::graphite().install(ui.ctx());
-            token_swatches(ui);
-            Theme::docs().install(ui.ctx());
+            let graphite = Theme::graphite();
+            Frame::new()
+                .fill(graphite.bg)
+                .stroke(egui::Stroke::new(1.0_f32, graphite.stroke))
+                .corner_radius(graphite.radius)
+                .inner_margin(Margin::same(12))
+                .show(ui, |ui| {
+                    token_swatches(ui, graphite);
+                });
         },
     );
 }
 
-fn token_swatches(ui: &mut egui::Ui) {
-    let theme = Theme::of(ui);
+fn token_swatches(ui: &mut egui::Ui, theme: Theme) {
     let swatches = [
         ("bg", theme.bg),
         ("panel", theme.panel),
