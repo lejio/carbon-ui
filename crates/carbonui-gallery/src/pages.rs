@@ -20,53 +20,69 @@ pub(crate) fn overview(ui: &mut egui::Ui) {
     ui.label("Install a theme once. After that, widgets are normal egui widgets.");
     ui.add_space(8.0);
     ui.label(
-        RichText::new("Theme::docs().install(&ctx);\nui.add(Button::primary(\"Run\"));")
-            .monospace()
-            .size(13.0)
-            .color(theme.text),
+        RichText::new(
+            "Theme::graphite().install(&ctx); // Carbonide dark\nTheme::docs().install(&ctx);     // light catalog\nui.add(Button::primary(\"Run\"));",
+        )
+        .monospace()
+        .size(13.0)
+        .color(theme.text),
     );
     ui.add_space(8.0);
     ui.label(RichText::new(
-        "The library depends only on egui. The workspace page uses egui_graph as a host for node cards; CarbonUI itself does not.",
+        "B/W neutrals only for primary/secondary — no purple or teal brand accent. Semantic red/amber/green for status. The library depends only on egui.",
     ).color(theme.text_weak));
     ui.add_space(18.0);
 
+    specimen(ui, "Docs", "Light catalog theme (Theme::docs).", |ui| {
+        token_swatches(ui);
+    });
     specimen(
         ui,
-        "Docs",
-        "Light theme for the catalog.",
+        "Graphite",
+        "Dark Carbonide theme (Theme::graphite). Swatches install graphite briefly, then restore docs.",
         |ui| {
-            let theme = Theme::of(ui);
-            let swatches = [
-                ("bg", theme.bg),
-                ("panel", theme.panel),
-                ("raised", theme.raised),
-                ("sunken", theme.sunken),
-                ("text", theme.text),
-                ("accent", theme.accent),
-                ("secondary", theme.secondary),
-                ("success", theme.success),
-                ("warning", theme.warning),
-                ("danger", theme.danger),
-            ];
-            ui.horizontal_wrapped(|ui| {
-                for (name, color) in swatches {
-                    ui.vertical(|ui| {
-                        let (rect, _) =
-                            ui.allocate_exact_size(egui::vec2(72.0, 36.0), egui::Sense::hover());
-                        ui.painter().rect(
-                            rect,
-                            4.0,
-                            color,
-                            egui::Stroke::new(1.0_f32, theme.stroke),
-                            egui::StrokeKind::Inside,
-                        );
-                        ui.label(RichText::new(name).small().color(theme.text_weak));
-                    });
-                }
-            });
+            Theme::graphite().install(ui.ctx());
+            token_swatches(ui);
+            Theme::docs().install(ui.ctx());
         },
     );
+}
+
+fn token_swatches(ui: &mut egui::Ui) {
+    let theme = Theme::of(ui);
+    let swatches = [
+        ("bg", theme.bg),
+        ("panel", theme.panel),
+        ("raised", theme.raised),
+        ("sunken", theme.sunken),
+        ("stroke", theme.stroke),
+        ("text", theme.text),
+        ("text_weak", theme.text_weak),
+        ("accent", theme.accent),
+        ("on_accent", theme.on_accent),
+        ("secondary", theme.secondary),
+        ("on_secondary", theme.on_secondary),
+        ("danger", theme.danger),
+        ("on_danger", theme.on_danger),
+        ("warning", theme.warning),
+        ("success", theme.success),
+    ];
+    ui.horizontal_wrapped(|ui| {
+        for (name, color) in swatches {
+            ui.vertical(|ui| {
+                let (rect, _) =
+                    ui.allocate_exact_size(egui::vec2(72.0, 36.0), egui::Sense::hover());
+                ui.painter().rect(
+                    rect,
+                    4.0,
+                    color,
+                    egui::Stroke::new(1.0_f32, theme.stroke),
+                    egui::StrokeKind::Inside,
+                );
+                ui.label(RichText::new(name).small().color(theme.text_weak));
+            });
+        }
+    });
 }
 
 pub(crate) fn buttons(app: &mut GalleryApp, ui: &mut egui::Ui) {

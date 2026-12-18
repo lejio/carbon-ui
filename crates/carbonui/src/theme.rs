@@ -35,6 +35,8 @@ pub struct Theme {
     /// Text drawn on top of [`Self::secondary`].
     pub on_secondary: Color32,
     pub danger: Color32,
+    /// Text drawn on top of [`Self::danger`] fills (danger buttons).
+    pub on_danger: Color32,
     pub warning: Color32,
     pub success: Color32,
     /// Corner radius for fields and cards. Buttons use a 2px radius.
@@ -60,6 +62,7 @@ impl Theme {
             secondary: Color32::from_rgb(58, 62, 72),
             on_secondary: Color32::from_rgb(226, 228, 234),
             danger: Color32::from_rgb(196, 84, 84),
+            on_danger: Color32::from_rgb(255, 255, 255),
             warning: Color32::from_rgb(214, 164, 72),
             success: Color32::from_rgb(110, 176, 130),
             radius: 6,
@@ -84,6 +87,7 @@ impl Theme {
             secondary: Color32::from_rgb(232, 233, 238),
             on_secondary: Color32::from_rgb(28, 30, 38),
             danger: Color32::from_rgb(190, 58, 68),
+            on_danger: Color32::from_rgb(255, 255, 255),
             warning: Color32::from_rgb(168, 112, 20),
             success: Color32::from_rgb(36, 132, 82),
             radius: 6,

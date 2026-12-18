@@ -127,10 +127,12 @@ impl Widget for Toggle<'_> {
                     egui::StrokeKind::Inside,
                 );
                 let knob_x = egui::lerp((rect.left() + 10.0)..=(rect.right() - 10.0), t);
+                // On: dark knob on light accent track. Off: light knob on dark sunken track.
+                let knob = if on { theme.on_accent } else { theme.text };
                 ui.painter().circle_filled(
                     egui::pos2(knob_x, rect.center().y),
                     6.0,
-                    theme.on_accent,
+                    knob,
                 );
                 let label = ui.add(egui::Label::new(self.label).sense(Sense::click()));
                 hand(ui, &response);

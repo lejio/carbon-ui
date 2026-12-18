@@ -161,7 +161,7 @@ fn colors(
             theme.danger,
             mix(theme.danger, egui::Color32::WHITE, 0.12),
             mix(theme.danger, egui::Color32::BLACK, 0.2),
-            theme.on_accent,
+            theme.on_danger,
             Stroke::NONE,
         ),
     }
