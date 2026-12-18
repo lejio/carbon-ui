@@ -31,10 +31,14 @@ pub const FAMILY_TITLE: &str = "carbonui_title";
 pub const FAMILY_TERMINAL: &str = "carbonui_terminal";
 
 const INSTALLED_ID: &str = "carbonui.fonts";
-/// Set after definitions are queued; cleared once named text styles are applied.
+/// Set after definitions are queued; cleared once settlement finishes (ok or give-up).
 const NAMED_STYLES_PENDING_ID: &str = "carbonui.fonts.named_pending";
+/// True only after settlement confirmed `carbonui_title` in the live atlas.
+const NAMED_STYLES_ACTIVE_ID: &str = "carbonui.fonts.named_active";
 /// Settle probes while pending (bounded so a host replace cannot loop forever).
 const SETTLE_ATTEMPTS_ID: &str = "carbonui.fonts.settle_attempts";
+/// Last `cumulative_pass_nr` that consumed a settle attempt.
+const SETTLE_PASS_ID: &str = "carbonui.fonts.settle_pass";
 const MAX_SETTLE_ATTEMPTS: u8 = 3;
 
 const GEIST_REGULAR: &[u8] = include_bytes!("../fonts/geist/Geist-Regular.ttf");
@@ -57,8 +61,10 @@ pub fn install_fonts(ctx: &egui::Context) {
     let already = ctx.data(|data| data.get_temp::<bool>(id).unwrap_or(false));
     if already {
         // Do not probe `Context::fonts` here — that panics before the first
-        // `run` (and aborts on wasm). Settlement happens in `Theme::of`.
-        apply_text_styles(ctx, !named_styles_pending(ctx));
+        // `run` (and aborts on wasm). Named Heading is applied only after a
+        // successful settle (`named_styles_active`); failed settle must not
+        // look like success via `!pending`.
+        apply_text_styles(ctx, named_styles_active(ctx));
         return;
     }
 
@@ -126,6 +132,7 @@ pub fn install_fonts(ctx: &egui::Context) {
     ctx.data_mut(|data| {
         data.insert_temp(id, true);
         data.insert_temp(Id::new(NAMED_STYLES_PENDING_ID), true);
+        data.insert_temp(Id::new(NAMED_STYLES_ACTIVE_ID), false);
         data.insert_temp(Id::new(SETTLE_ATTEMPTS_ID), 0_u8);
     });
     // Named families are not active until the next pass — keep Heading on Proportional for now.
@@ -141,44 +148,78 @@ fn named_styles_pending(ctx: &egui::Context) -> bool {
     })
 }
 
+fn named_styles_active(ctx: &egui::Context) -> bool {
+    ctx.data(|data| {
+        data.get_temp::<bool>(Id::new(NAMED_STYLES_ACTIVE_ID))
+            .unwrap_or(false)
+    })
+}
+
+fn title_family_registered(ctx: &egui::Context) -> bool {
+    let title = FontFamily::Name(FAMILY_TITLE.into());
+    ctx.fonts(|f| f.definitions().families.contains_key(&title))
+}
+
 /// If Package B fonts are live and named Heading is still pending, activate it.
 ///
 /// Call only from a UI pass where egui fonts are initialized (e.g.
 /// [`crate::Theme::of`]) — never from [`install_fonts`] / [`crate::Theme::from_ctx`],
 /// which may run before the first `Context::run` (panics / aborts on wasm).
 ///
-/// Retries a few passes while `set_fonts` catches up. If the atlas still lacks
-/// `carbonui_title` (host replaced the queue), pending clears and Heading stays
-/// on Proportional — no infinite `request_repaint` loop.
+/// Retries a few **passes** while `set_fonts` catches up (not per widget call).
+/// If the atlas still lacks `carbonui_title` (host replaced the queue), pending
+/// clears and Heading stays on Proportional — no infinite `request_repaint` loop.
+/// Also demotes Heading if a later host replace drops the title family after
+/// a successful activation.
 pub fn settle_named_styles(ctx: &egui::Context) {
+    let has_title = title_family_registered(ctx);
+
     if !named_styles_pending(ctx) {
+        // Host may replace fonts after a successful settle — never leave Heading
+        // pointing at an unbound Name family.
+        if named_styles_active(ctx) && !has_title {
+            apply_text_styles(ctx, false);
+            ctx.data_mut(|data| data.insert_temp(Id::new(NAMED_STYLES_ACTIVE_ID), false));
+        }
         return;
     }
-    let title = FontFamily::Name(FAMILY_TITLE.into());
-    let ready = ctx.fonts(|f| f.definitions().families.contains_key(&title));
-    if ready {
+
+    if has_title {
         apply_text_styles(ctx, true);
-        clear_named_pending(ctx);
+        finish_settle(ctx, true);
         return;
     }
 
     let attempts_id = Id::new(SETTLE_ATTEMPTS_ID);
+    let pass_id = Id::new(SETTLE_PASS_ID);
+    let pass = ctx.cumulative_pass_nr();
+    let last_pass = ctx.data(|data| data.get_temp::<u64>(pass_id));
+    if last_pass == Some(pass) {
+        // Already counted this pass; other Theme::of calls must not burn retries.
+        ctx.request_repaint();
+        return;
+    }
+
     let attempts = ctx
         .data(|data| data.get_temp::<u8>(attempts_id).unwrap_or(0))
         .saturating_add(1);
     if attempts >= MAX_SETTLE_ATTEMPTS {
         // Host replaced the queued registry before activation.
         apply_text_styles(ctx, false);
-        clear_named_pending(ctx);
+        finish_settle(ctx, false);
         return;
     }
-    ctx.data_mut(|data| data.insert_temp(attempts_id, attempts));
+    ctx.data_mut(|data| {
+        data.insert_temp(attempts_id, attempts);
+        data.insert_temp(pass_id, pass);
+    });
     ctx.request_repaint();
 }
 
-fn clear_named_pending(ctx: &egui::Context) {
+fn finish_settle(ctx: &egui::Context, activated: bool) {
     ctx.data_mut(|data| {
         data.insert_temp(Id::new(NAMED_STYLES_PENDING_ID), false);
+        data.insert_temp(Id::new(NAMED_STYLES_ACTIVE_ID), activated);
         data.insert_temp(Id::new(SETTLE_ATTEMPTS_ID), 0_u8);
     });
 }
