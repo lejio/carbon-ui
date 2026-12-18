@@ -10,13 +10,11 @@
 //!
 //! [`install_fonts`] (also called from [`crate::Theme::install`]) is safe every
 //! frame. Font definitions are queued with egui and become active on the next
-//! pass, so the named title/terminal families are only wired into
-//! [`TextStyle::Heading`] on a later call — typically the next frame when the
-//! host installs every frame (as the gallery does).
-//!
-//! Call install **before** the first pass that draws CarbonUI named roles, or
-//! install every frame. Prefer `Theme::install` during app creation, then again
-//! each frame.
+//! pass. Named title Heading styles stay on Proportional until those fonts are
+//! live, then [`settle_named_styles`] upgrades them — from a later
+//! `install_fonts` / `Theme::install`, or automatically via
+//! [`crate::Theme::from_ctx`] once the UI is painting (so a single startup
+//! install still ends on Geist SemiBold).
 //!
 //! This installer starts from [`FontDefinitions::default`] and **prepends**
 //! Package B faces so egui emoji / symbol fallbacks remain. Hosts that already
@@ -50,21 +48,18 @@ const JB_BOLD: &[u8] = include_bytes!("../fonts/jetbrains-mono/JetBrainsMono-Bol
 ///
 /// Safe to call every frame. Registration runs once per context.
 /// Prefer [`crate::Theme::install`], which calls this automatically.
+///
+/// Named title Heading styles activate on a later pass (when the queued
+/// fonts are live). [`settle_named_styles`] also runs from
+/// [`crate::Theme::from_ctx`] so a single startup `Theme::install` still
+/// upgrades Heading once the UI is painting.
 pub fn install_fonts(ctx: &egui::Context) {
     let id = Id::new(INSTALLED_ID);
     let already = ctx.data(|data| data.get_temp::<bool>(id).unwrap_or(false));
     if already {
-        let pending = ctx.data(|data| {
-            data.get_temp::<bool>(Id::new(NAMED_STYLES_PENDING_ID))
-                .unwrap_or(false)
-        });
-        if pending {
-            // Definitions from the previous call should be active now.
-            apply_text_styles(ctx, true);
-            ctx.data_mut(|data| data.insert_temp(Id::new(NAMED_STYLES_PENDING_ID), false));
-        } else {
-            apply_text_styles(ctx, true);
-        }
+        settle_named_styles(ctx);
+        let named = !named_styles_pending(ctx);
+        apply_text_styles(ctx, named);
         return;
     }
 
@@ -135,6 +130,43 @@ pub fn install_fonts(ctx: &egui::Context) {
     });
     // Named families are not active until the next pass — keep Heading on Proportional for now.
     apply_text_styles(ctx, false);
+    // Ensure a follow-up pass so [`settle_named_styles`] can upgrade Heading.
+    ctx.request_repaint();
+}
+
+fn named_styles_pending(ctx: &egui::Context) -> bool {
+    ctx.data(|data| {
+        data.get_temp::<bool>(Id::new(NAMED_STYLES_PENDING_ID))
+            .unwrap_or(false)
+    })
+}
+
+/// If Package B fonts are live and named Heading is still pending, activate it.
+///
+/// Safe during a UI pass. No-ops when fonts are not loaded yet (e.g. unit tests
+/// on a bare [`egui::Context`]) or when named styles are already active.
+/// Called from [`install_fonts`] and [`crate::Theme::from_ctx`].
+pub fn settle_named_styles(ctx: &egui::Context) {
+    if !named_styles_pending(ctx) {
+        return;
+    }
+    let title = FontFamily::Name(FAMILY_TITLE.into());
+    let ready = fonts_definitions_contain(ctx, &title);
+    if !ready {
+        ctx.request_repaint();
+        return;
+    }
+    apply_text_styles(ctx, true);
+    ctx.data_mut(|data| data.insert_temp(Id::new(NAMED_STYLES_PENDING_ID), false));
+}
+
+fn fonts_definitions_contain(ctx: &egui::Context, family: &FontFamily) -> bool {
+    // `Context::fonts` panics before the first `Context::run`. Treat that as
+    // "not ready" so unit tests and App::new-only installs stay safe.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        ctx.fonts(|f| f.definitions().families.contains_key(family))
+    }))
+    .unwrap_or(false)
 }
 
 fn insert(fonts: &mut FontDefinitions, key: &str, bytes: &'static [u8]) {
@@ -227,10 +259,8 @@ mod tests {
         install_fonts(&ctx);
         install_fonts(&ctx);
         assert!(ctx.data(|d| d.get_temp::<bool>(Id::new(INSTALLED_ID)).unwrap_or(false)));
-        assert!(!ctx.data(|d| {
-            d.get_temp::<bool>(Id::new(NAMED_STYLES_PENDING_ID))
-                .unwrap_or(true)
-        }));
+        // Named Heading stays pending until a real UI pass loads fonts.
+        assert!(named_styles_pending(&ctx));
     }
 
     #[test]

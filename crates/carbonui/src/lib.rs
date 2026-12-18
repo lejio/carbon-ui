@@ -26,7 +26,10 @@ mod theme;
 pub use button::{Button, ButtonKind, IconButton};
 pub use chrome::{status, Console, Inspector, Shell, ShellUi, Toolbar};
 pub use feedback::{Badge, Callout, EmptyState, Kbd, Progress, Spinner};
-pub use fonts::{code, install_fonts, terminal, title, ui as font_ui, FAMILY_TERMINAL, FAMILY_TITLE};
+pub use fonts::{
+    code, install_fonts, settle_named_styles, terminal, title, ui as font_ui, FAMILY_TERMINAL,
+    FAMILY_TITLE,
+};
 pub use graph::{crumbs, node_frame, FlowRole, NodeCard, Port};
 pub use input::{Checkbox, Field, SearchField, Select, Toggle};
 pub use layout::{Card, ListItem, Property, Section, Tabs};

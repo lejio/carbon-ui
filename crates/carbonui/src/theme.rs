@@ -114,7 +114,11 @@ impl Theme {
     }
 
     /// Theme previously installed on this context, or [`Theme::graphite`].
+    ///
+    /// Also settles pending Package B Heading styles once egui fonts are live,
+    /// so a single startup [`Self::install`] still upgrades to Geist SemiBold.
     pub fn from_ctx(ctx: &egui::Context) -> Self {
+        crate::fonts::settle_named_styles(ctx);
         ctx.data(|data| data.get_temp(egui::Id::new(THEME_ID)))
             .unwrap_or_else(Self::graphite)
     }
